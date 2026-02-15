@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, ChangeEvent, KeyboardEvent, useEffect, useRef } from "react";
+import React, { useState, ChangeEvent, KeyboardEvent, useEffect, useRef, use } from "react";
+import { io } from 'socket.io-client';
 
 interface Message {
     messageId: number,
     message: string
     senderId: string
-    roomId: string
     dateTime: string
 }
 
@@ -15,18 +15,16 @@ export default function Chat() {
     const [message, setMessage] = useState('');
     const [messages, setMessages] = useState<Message[]>([]);
     const messagesEndRef = useRef<HTMLDivElement>(null);
+    const [socket, setSocket] = useState(null);
 
     const addMessage = () => {
         if (message === '') return;
-        let id = messages.length;
         let currentMessage = {
-            messageId: id,
             message: message,
             senderId: 'test',
             roomId: 'test',
-            dateTime: ''
         };
-        setMessages([...messages, currentMessage]);
+        socket.emit('chit', currentMessage);
         setMessage('');
     }
 
@@ -43,6 +41,32 @@ export default function Chat() {
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     };
+
+    const connectToSocket = () => {
+        const socket = io('http://localhost:80/chat', {
+            transports: ['websocket'],
+        });
+        setSocket(socket);
+        socket.emit('join', { roomId: 'test' });
+
+        socket.on('connect', () => {
+            console.log('Connected to socket server');
+        });
+
+        socket.on('connect_error', (err) => {
+            console.error('connection error:', err.message);
+        });
+
+        socket.on('chat', (data) => {
+            console.log('Received message:', data);
+            console.log('Current messages:', messages);
+            setMessages(prevMessages => [...prevMessages, data]);
+        });
+    }
+
+    useEffect(() => {
+        connectToSocket();
+    }, []);
 
     useEffect(() => {
         scrollToBottom();
